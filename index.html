@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>محاسبه‌گر باتری دوربین مدار بسته</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#94a3b8;--accent:#06b6d4;--glass:rgba(255,255,255,0.03)}
+    html,body{height:100%;margin:0;font-family:Tahoma,Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#071025 0%, #071a2a 100%);color:#e6eef6}
+    .wrap{max-width:980px;margin:28px auto;padding:22px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+    h1{margin:0 0 10px;font-size:20px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+    .card{background:var(--card);padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    label{display:block;margin-bottom:6px;font-size:13px;color:var(--muted)}
+    input[type=text], input[type=number], select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    button{background:var(--accent);border:none;padding:10px 12px;border-radius:8px;color:#042027;cursor:pointer;font-weight:700}
+    .muted{color:var(--muted);font-size:13px}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px;border-bottom:1px dashed rgba(255,255,255,0.03);text-align:left}
+    .small{font-size:13px}
+    .result{background:linear-gradient(90deg, rgba(2,6,23,0.6), rgba(3,10,25,0.4));padding:12px;border-radius:8px}
+    .device-list{max-height:180px;overflow:auto;margin-bottom:8px}
+    .device-item{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+    .device-item input{flex:0 0 56px}
+    .controls{display:flex;gap:8px;margin-top:8px}
+    .hint{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;color:var(--muted);font-size:13px}
+    footer{margin-top:14px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>محاسبه‌گر باتری مورد نیاز برای سیستم دوربین مداربسته</h1>
+    <p class="lead">این ابزار به‌صورت گام‌به‌گام مقدار ظرفیت باتری (آمپر-ساعت) مورد نیاز، توان کلی، و پیشنهاد ترکیب باتری‌ها را محاسبه می‌کند. برای اجرا در VSCode همین فایل را ذخیره و باز کنید.</p>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>دستگاه‌ها (دوربین، NVR، سوییچ POE...)</h3>
+          <p class="muted small">هر دستگاه را اضافه کنید. توان را به وات (W) وارد کنید یا جریان به آمپر (A) در ولتاژ سیستم.</p>
+
+          <div class="device-list" id="deviceList"></div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 120px;gap:8px;margin-top:8px">
+            <input id="devName" type="text" placeholder="نام دستگاه (مثلا دوربین 4MP)" />
+            <input id="devPower" type="number" placeholder="توان (W)" min="0" step="0.1" />
+            <select id="devType"><option value="w">W (وات)</option><option value="a">A (آمپر)</option></select>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="addDevice">افزودن</button>
+            <button id="clearDevices" style="background:#e11d48;color:white">پاک کردن همه</button>
+          </div>
+
+          <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+          <h3>تنظیمات باتری و سیستم</h3>
+          <div class="row">
+            <div>
+              <label>ولتاژ سیستم</label>
+              <select id="systemVoltage"><option>12</option><option>24</option><option>48</option></select>
+            </div>
+            <div>
+              <label>ساعات پشتیبانی (Autonomy)</label>
+              <input id="hours" type="number" value="8" min="0" step="0.5" />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:8px">
+            <div>
+              <label>نوع باتری (DoD)</label>
+              <select id="batteryType"><option value="0.5">سری اسید سرب (50% DOD)</option><option value="0.8">لیتیوم (80% DOD)</option><option value="0.6">AGM (60% DOD)</option></select>
+            </div>
+            <div>
+              <label>بهره‌وری اینورتر / مبدل (%)</label>
+              <input id="inverterEff" type="number" value="90" min="50" max="100" />
+            </div>
+          </div>
+
+          <div style="margin-top:8px">
+            <label>حاشیه ایمنی (Safety margin %)</label>
+            <input id="safety" type="number" value="20" min="0" max="100" />
+          </div>
+
+          <div style="margin-top:12px" class="controls">
+            <button id="calculate">محاسبه کن</button>
+            <button id="exportCSV" style="background:#10b981;color:#042027">خروجی CSV</button>
+            <button id="copyResult" style="background:#f59e0b;color:#042027">کپی نتیجه</button>
+          </div>
+
+        </div>
+
+        <div style="margin-top:12px" class="card hint">
+          <strong>نکات:</strong>
+          <ul>
+            <li>فرمول پایه: انرژی مورد نیاز (Wh) = مجموع توان (W) × زمان (h).</li>
+            <li>ظرفیت باتری (Ah) = Wh / ولتاژ سیستم / (DoD × اینورترEfficency) و سپس حاشیه ایمنی اعمال می‌شود.</li>
+            <li>اگر ورودی به جای W به A داده شود، فرض می‌شود جریان در ولتاژ سیستم است (A×V = W).</li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>نتایج</h3>
+          <div id="resultsArea" class="result">
+            <div id="summary">هنوز محاسبه نشده</div>
+            <div id="breakdown" style="margin-top:12px"></div>
+          </div>
+
+          <h3 style="margin-top:12px">جزئیات و پیشنهادها</h3>
+          <div id="details" class="small" style="margin-top:8px">—</div>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <h3>نمونه‌های سریع</h3>
+          <table>
+            <thead><tr><th>سناریو</th><th>نتیجه</th></tr></thead>
+            <tbody>
+              <tr><td>1x دوربین 10W + NVR 20W، 8 ساعت، 12V</td><td id="example1">—</td></tr>
+              <tr><td>4x دوربین 7W PoE + NVR 25W، 24 ساعت، 24V</td><td id="example2">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>نسخه 1.0 — کپی، ویرایش و ادغام در پروژهٔ خود آزاد است.</footer>
+  </div>
+
+<script>
+(function(){
+  // state
+  const devices = [];
+
+  // helpers
+  function $(id){return document.getElementById(id)}
+  function fmt(n,dec=2){return Number(n).toLocaleString('fa-IR',{maximumFractionDigits:dec})}
+
+  function renderDevices(){
+    const list = $('deviceList'); list.innerHTML='';
+    devices.forEach((d,i)=>{
+      const div = document.createElement('div'); div.className='device-item';
+      div.innerHTML = `
+        <div style="flex:1"><strong>${escapeHtml(d.name||'بدون نام')}</strong><div class="muted small">${d.type==='w'?d.power+' W':d.power+' A'}</div></div>
+        <button data-i="${i}" style="background:#ef4444;color:white;border:none;padding:6px;border-radius:6px;cursor:pointer">حذف</button>
+      `;
+      list.appendChild(div);
+    });
+    list.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click',e=>{devices.splice(+b.dataset.i,1);renderDevices();}))
+  }
+
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  $('addDevice').addEventListener('click',()=>{
+    const name = $('devName').value.trim();
+    const power = Number($('devPower').value);
+    const type = $('devType').value;
+    if(!power || power<=0){alert('لطفا یک مقدار توان یا جریان معتبر وارد کنید.');return}
+    devices.push({name: name||'دستگاه', power, type});
+    $('devName').value=''; $('devPower').value=''; renderDevices();
+  });
+  $('clearDevices').addEventListener('click',()=>{ if(confirm('پاک کردن همه دستگاه‌ها؟')){ devices.length=0; renderDevices(); } });
+
+  function calculate(){
+    if(devices.length===0){alert('لیست دستگاه خالی است — حداقل یک دستگاه اضافه کنید.');return}
+    const V = Number($('systemVoltage').value);
+    const hours = Number($('hours').value) || 0;
+    const dod = Number($('batteryType').value); // fraction
+    const invEffPct = Number($('inverterEff').value)||100;
+    const safetyPct = Number($('safety').value)||0;
+
+    // compute total power in watts
+    let totalW = 0;
+    const breakdown = devices.map(d=>{
+      let w = 0; if(d.type==='w') w = d.power; else w = d.power * V; // if A given assume system voltage
+      totalW += w;
+      return {...d,w};
+    });
+
+    // Energy needed (Wh)
+    const energyWh = totalW * hours;
+    // account for inverter efficiency (if using DC direct to load, user can set eff=100)
+    const invEff = Math.max(0.01, Math.min(1, invEffPct/100));
+    const energyWithInv = energyWh / invEff;
+
+    // capacity in Ah before DoD and safety
+    const rawAh = energyWithInv / V;
+
+    // apply DoD and safety
+    const requiredAh = rawAh / dod * (1 + safetyPct/100);
+
+    // Round up to practical battery sizes
+    const roundedAh = roundUpCapacity(requiredAh);
+
+    // Suggest battery bank: assume batteries of common sizes (e.g., 12V 100Ah)
+    const suggestions = suggestBatteryBank(V, roundedAh);
+
+    // show results
+    const summary = 
+      `<div><strong>توان کلی:</strong> ${fmt(totalW,2)} W — <strong>انرژی مورد نیاز:</strong> ${fmt(energyWh,2)} Wh (${fmt(hours,2)} h)</div>`+
+      `<div style="margin-top:8px"><strong>ظرفیت لازم:</strong> ${fmt(requiredAh,2)} Ah (قبل از گرد کردن) — پیشنهاد: ${fmt(roundedAh,0)} Ah</div>`+
+      `<div style="margin-top:8px"><strong>توضیح:</strong> در محاسبه، DoD = ${Math.round(dod*100)}%، بازده اینورتر = ${invEffPct}%, حاشیه ایمنی = ${safetyPct}%</div>`;
+
+    $('summary').innerHTML = summary;
+
+    // breakdown table
+    let detailHtml = '<table><thead><tr><th>دستگاه</th><th>توان (W)</th></tr></thead><tbody>';
+    breakdown.forEach(d=>{ detailHtml += `<tr><td>${escapeHtml(d.name)}</td><td>${fmt(d.w,2)}</td></tr>` });
+    detailHtml += '</tbody></table>';
+    $('breakdown').innerHTML = detailHtml + `<div style="margin-top:8px">${suggestions}</div>`;
+
+    // details text
+    $('details').innerHTML = buildDetailsText({totalW,energyWh,energyWithInv,rawAh,requiredAh,roundedAh,V,invEffPct,dod,safetyPct,suggestions});
+
+    // examples
+    $('example1').textContent = exampleCalc([{name:'دوربین 10W',power:10,type:'w'},{name:'NVR',power:20,type:'w'}],12,8,0.5,90,20);
+    $('example2').textContent = exampleCalc([{name:'4x دوربین',power:4*7,type:'w'},{name:'NVR',power:25,type:'w'}],24,24,0.6,90,20);
+
+  }
+
+  function buildDetailsText(s){
+    return `
+      <strong>جزئیات محاسبه:</strong>
+      <div>توان کل سیستم: ${fmt(s.totalW,2)} W</div>
+      <div>انرژی (Wh) بدون اینورتر: ${fmt(s.energyWh,2)} Wh</div>
+      <div>انرژی با احتساب بازده اینورتر (${s.invEffPct}%): ${fmt(s.energyWithInv,2)} Wh</div>
+      <div>ظرفیت خام: ${fmt(s.rawAh,2)} Ah</div>
+      <div>ظرفیت مورد نیاز با توجه به DoD و حاشیه: ${fmt(s.requiredAh,2)} Ah</div>
+      <div>ظرفیت گرد شده (پیشنهادی): ${fmt(s.roundedAh,0)} Ah</div>
+      <div style="margin-top:8px">${s.suggestions}</div>
+    `;
+  }
+
+  function roundUpCapacity(ah){
+    // choose realistic battery sizes: 20, 40, 60, 75, 100, 120, 150, 200, 250, 300
+    const sizes = [20,40,60,75,100,120,150,200,250,300,400,500];
+    for(const s of sizes) if(ah <= s) return s;
+    // if larger than available, round up to nearest 50
+    return Math.ceil(ah/50)*50;
+  }
+
+  function suggestBatteryBank(systemV, neededAh){
+    // Common battery nominal voltage 12V. If systemV=12 then batteries in parallel. If 24 or 48 series config.
+    // We'll suggest common battery unit at 12V (e.g., 12V 100Ah) and show how many in series/parallel.
+    const commonUnits = [50,75,100,120,150,200];
+    // pick a unit that yields <=6 parallel strings for practicality
+    let best = null;
+    for(const unit of commonUnits){
+      const parallel = Math.ceil(neededAh / unit);
+      if(!best || Math.abs(parallel-2) < Math.abs(best.parallel-2)){
+        best = {unit,parallel};
+      }
+    }
+    // series count
+    const series = systemV / 12;
+    const totalBats = best.parallel * series;
+    return `<div>پیشنهاد باتری: از باتری‌های 12V ${best.unit}Ah استفاده کنید — تعداد در موازی: ${best.parallel}، در سری: ${series} (برای رسیدن به ولتاژ سیستم)، مجموع باتری: ${totalBats} عدد.</div>`;
+  }
+
+  function exampleCalc(devs, V, hours, dod, invEffPct, safetyPct){
+    let totalW=0; devs.forEach(d=>{ if(d.type==='w') totalW+=d.power; else totalW+=d.power*V });
+    const energy = totalW*hours; const energyInv = energy/(invEffPct/100); const rawAh = energyInv/V; const reqAh = rawAh/dod*(1+safetyPct/100);
+    return fmt(reqAh,1)+ ' Ah (تقریبی)';
+  }
+
+  $('calculate').addEventListener('click', calculate);
+
+  $('copyResult').addEventListener('click', ()=>{
+    const txt = $('summary').innerText + '\n' + $('details').innerText;
+    navigator.clipboard.writeText(txt).then(()=>alert('نتیجه کپی شد'))
+  });
+
+  $('exportCSV').addEventListener('click', ()=>{
+    if(devices.length===0){alert('ابتدا دستگاه‌ها را اضافه کنید.');return}
+    let csv = 'name,power,type\n'; devices.forEach(d=>csv+=`"${d.name}",${d.power},${d.type}\n`);
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='devices.csv'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  // initialize with example device
+  devices.push({name:'دوربین نمونه (4MP)',power:10,type:'w'});
+  renderDevices();
+
+})();
+</script>
+</body>
+</html>
